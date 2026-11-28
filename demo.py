@@ -1,6 +1,6 @@
-"""enuf out of the box: grow a forest, score it.
+"""tree out of the box: grow a forest, score it.
 Run: pypy3 demo.py [file.csv]"""
-import sys, enuf as b
+import sys, tree as b
 
 file = sys.argv[1] if len(sys.argv) > 1 else "data/diabetes.csv"
 tb = b.Tbl(b.csv(file))                       # read; label cells -> 0..nk-1

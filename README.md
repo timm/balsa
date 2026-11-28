@@ -1,4 +1,4 @@
-# enuf : trees that are good enough
+# tree : trees that are good enough
 
 Small enough, fast enough, close enough. Here, enough means
 262 lines of Python that stay within two AUC points of LightGBM's
@@ -11,16 +11,16 @@ over many goals, and a seeded Park-Miller random so one seed gives
 one answer on any interpreter.
 
 The code, pretty-printed three-up: [docs/index.html][docs]. One file:
-`enuf.py`. No dependencies. Run it with pypy3 for speed (the big
+`tree.py`. No dependencies. Run it with pypy3 for speed (the big
 corpus runs use it), or any Python 3.11+.
 
-[docs]: https://timm.github.io/enuf/
+[docs]: https://timm.github.io/tree/
 
 ## Install
 
 1. **a Python.** Best: `brew install pypy3` (or `apt install pypy3`).
    Plain CPython 3.11+ works too, slower.
-2. **enuf:** copy `enuf.py` next to your code -- that is the whole
+2. **tree:** copy `tree.py` next to your code -- that is the whole
    install -- or `pip install -e .` from this repo for a module on
    your path.
 3. **data:** `git clone https://github.com/timm/moot ~/gits/moot`
@@ -54,7 +54,7 @@ rainy,      70,    96, FALSE, yes
 ## Use
 
 ```python
-import enuf as b
+import tree as b
 tb = b.Tbl(b.csv("~/gits/moot/classify/diabetes.csv"))
 at = tb.cols.klass.at
 y  = lambda row: row.labels[at]              # its class label
@@ -80,7 +80,7 @@ gaps smaller than this are never called different).
 
 ## Output format
 
-The experiment rigs (in enuf-dev, not this repo) print one line per
+The experiment rigs (in tree-dev, not this repo) print one line per
 cross-validation fold:
 
     data|scores|secs|test row ids
@@ -88,15 +88,15 @@ cross-validation fold:
 one score and seconds per learner, and the 0-based csv row numbers of
 that fold's test set -- so any other tool can replay the exact same
 folds. That replay is how LightGBM and TabICL were scored against
-enuf on identical splits.
+tree on identical splits.
 
 ## Hack
 
-Edit `enuf.py`; there is no build step. Everything else --
+Edit `tree.py`; there is no build step. Everything else --
 experiment rigs, the Lisp twin, the retired Lua/Yue line (it lives
 in the attic), LightGBM/TabICL hooks, all scores, charts, and the
 Makefile that regenerates this repo's `docs/` -- is in
-[enuf-dev](https://github.com/timm/enuf-dev); there, `make
+[tree-dev](https://github.com/timm/tree-dev); there, `make
 package` refreshes this repo.
 
 (c) 2026 Tim Menzies <timm@ieee.org>, MIT license.

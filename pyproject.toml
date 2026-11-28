@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "enuf"
+name = "tree"
 version = "0.2"
 description = "Trees that are good enough: small, fast, close to LightGBM"
 readme = "README.md"
@@ -22,9 +22,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/timm/enuf"
-Documentation = "https://timm.github.io/enuf/"
-Source = "https://github.com/timm/enuf"
+Homepage = "https://github.com/timm/tree"
+Documentation = "https://timm.github.io/tree/"
+Source = "https://github.com/timm/tree"
 
 [tool.setuptools]
-py-modules = ["enuf"]
+py-modules = ["tree"]
