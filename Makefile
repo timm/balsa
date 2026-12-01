@@ -1,11 +1,17 @@
-# For people who cloned this repo. demo.py and test.py also run
-# without make:  pypy3 demo.py ; pypy3 test.py
-# The learner is generated next door in balsa-dev (see Hack in
-# README.md); nothing here is touched by its `make package`.
+# balsa: for people who cloned this repo. No Python here, just Lua.
+# Everything also runs without make:
+#   luajit balsa_eg.lua --all                         # tests
+#   luajit balsa_eg.lua -d data/diabetes.csv --run    # one line per fold
+# balsa.lua and balsa_eg.lua come from balsa-dev's `make package`.
 SHELL := bash
 .SILENT:
 
-PY ?= $(shell command -v pypy3 || command -v python3)
+LUA  ?= $(shell command -v luajit || command -v lua)
+Moot ?= $(HOME)/gits/moot
+MootAt := 49fcd78d00926eaa694a090379cd40c9642bf1bf
+Demo ?= data/diabetes.csv
+
+.PHONY: help push install test demo data
 
 help: ## show this help
 	grep -E '^[a-z.]+:.*##' Makefile | sed 's/:.*## /\t/'
@@ -15,13 +21,28 @@ msg ?= saving
 push: ## git add everything, commit (msg="..."), push
 	git add . && { git commit -m "$(msg)" || true; } && git push
 
-demo: ## grow a forest on data/diabetes.csv, print its auc
-	$(PY) demo.py
+install: ## lua + luajit if missing (brew on Mac, apt on Linux/WSL), then test
+	for p in luajit lua; do \
+	  command -v $$p >/dev/null && { echo "have $$p"; continue; }; \
+	  if command -v brew >/dev/null; then brew install $$p; \
+	  elif command -v apt-get >/dev/null; then \
+	    sudo apt-get install -y $$([ $$p = lua ] && echo lua5.4 || echo luajit); \
+	  else echo "no brew or apt: install $$p by hand"; exit 1; fi; done
+	$(MAKE) test
 
-test: ## does this install work? (4 checks, non-zero exit if not)
-	[ -n "$(PY)" ] || { echo "no python: brew install pypy3"; exit 1; }
-	$(PY) test.py
+test: ## run balsa's tests (non-zero exit on any fail)
+	[ -n "$(LUA)" ] || { echo "no lua: make install"; exit 1; }
+	$(LUA) balsa_eg.lua --all
 
-install: ## pip install this working copy (editable), then test
-	$(PY) -m pip install -e . && cd /tmp && $(PY) -c 'import tree' \
-	  && echo "tree installed"
+demo: ## 1 tree and 30 trees, 5x2 cross-val on Demo=file.csv, mean auc
+	$(LUA) balsa_eg.lua -d $(Demo) --run | awk '\
+	  {n[$$1]++; v[$$1]+=$$7; s[$$1]+=$$8; m=$$6} \
+	  END {for (k in n) printf "%-8s %s %6.2f  %.3fs/fold  (%d folds)\n", \
+	         k, m, v[k]/n[k], s[k]/n[k], n[k]}' | sort
+
+data: ## hundreds more csvs: moot, at a pinned commit, into Moot=
+	[ -d $(Moot)/.git ] && { echo "have $(Moot)"; exit 0; }; \
+	mkdir -p $(Moot) && cd $(Moot) && git init -q && \
+	  git remote add origin https://github.com/timm/moot && \
+	  git fetch -q --depth 1 origin $(MootAt) && \
+	  git checkout -q FETCH_HEAD && echo "moot $(MootAt) in $(Moot)"

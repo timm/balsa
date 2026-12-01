@@ -1,30 +1,42 @@
-# tree : trees that are good enough
+# balsa : trees that are good enough
 
-Small enough, fast enough, close enough. Here, enough means
-262 lines of Python that stay within two AUC points of LightGBM's
-36,328 lines of C++ over 98 classification sets, win outright on the
-61 software-engineering ones, and also do regression (MAE within a
-point of LightGBM) and optimization (rank, label 5, keep the best).
-In the box: csv reading, equal-frequency bins, deep random forests
-that cut on small-integer labels, tie-aware AUC, distance-to-heaven
-over many goals, and a seeded Park-Miller random so one seed gives
-one answer on any interpreter.
+Small enough, fast enough, close enough. One Lua file, `balsa.lua`,
+no dependencies: csv reading, equal-frequency bins, deep random
+forests that cut on small-integer labels, regression, distance to
+heaven over many goals, active learning for optimization, and a
+seeded Park-Miller random so one seed gives one answer on any
+interpreter. Its rig, `balsa_eg.lua`, holds the tests, AUC, a
+confusion matrix, and cross-validation folds that other tools can
+replay.
 
-The code, pretty-printed three-up: [docs/index.html][docs]. One file:
-`tree.py`. No dependencies. Run it with pypy3 for speed (the big
-corpus runs use it), or any Python 3.11+.
+Run it under LuaJIT for speed; plain Lua gives the same scores (tested:
+LuaJIT 2.1, Lua 5.5),
+slower. In the paper's corpus runs, its 30-tree forest scores within
+half an AUC point of LightGBM's 36,328 lines of C++ on the general
+classification sets and ahead of it on the software-engineering ones.
 
-[docs]: https://timm.github.io/tree/
+The code, pretty-printed three-up: [docs/index.html](docs/index.html).
 
-## Install
+## Quick start
 
-1. **a Python.** Best: `brew install pypy3` (or `apt install pypy3`).
-   Plain CPython 3.11+ works too, slower.
-2. **tree:** copy `tree.py` next to your code -- that is the whole
-   install -- or `pip install -e .` from this repo for a module on
-   your path.
-3. **data:** `git clone https://github.com/timm/moot ~/gits/moot`
-   -- hundreds of csvs in the format below.
+Mac, Linux, or Windows via WSL (clone inside your WSL home, `~`,
+not under `/mnt/c`).
+
+```sh
+git clone https://github.com/timm/balsa && cd balsa
+make install     # luajit + lua if missing (brew or apt), then the tests
+make demo        # 1 tree and 30 trees, 5x2 cross-val on data/diabetes.csv
+```
+
+`make demo` prints the mean AUC per learner, for example:
+
+    balsa1   auc  67.46  0.002s/fold  (10 folds)
+    balsa30  auc  81.24  0.013s/fold  (10 folds)
+
+Other files: `make demo Demo=data/soybean.csv`. Hundreds more:
+`make data` (fetches [moot](https://github.com/timm/moot) at a pinned
+commit into `~/gits/moot`; `Moot=dir` to put it elsewhere).
+Without make: `luajit balsa_eg.lua -h`.
 
 ## Input format
 
@@ -39,9 +51,9 @@ One csv, first row names the columns. The names are the schema:
 | ends in `X` (`idX`)       | ignored |
 | cell holds `?`            | unknown value |
 
-E.g. `moot/classify/weather.csv` -- `Temp`, `Humid` numeric;
-`outlook`, `windy` symbolic; `play!` the (symbolic) class
-(cells may be padded for alignment; whitespace is trimmed):
+E.g. `data/weather.csv`: `Temp`, `Humid` numeric; `outlook`, `windy`
+symbolic; `play!` the (symbolic) class (cells may be padded for
+alignment; whitespace is trimmed):
 
 ```csv
 outlook,  Temp, Humid, windy, play!
@@ -53,50 +65,47 @@ rainy,      70,    96, FALSE, yes
 
 ## Use
 
-```python
-import tree as b
-tb = b.Tbl(b.csv("~/gits/moot/classify/diabetes.csv"))
-at = tb.cols.klass.at
-y  = lambda row: row.labels[at]              # its class label
-f  = b.Forest(tb, tb.rows, y)                # 30 trees
-print(b.aucs(f.votes(tb.rows, y)))           # 0..100
+```lua
+local b  = require "balsa"
+local eg = require "balsa_eg"                -- aucs, confusion, folds
+local tb = b.Tbl(b.csv("data/diabetes.csv"))
+local at = tb.cols.klass.at
+local y  = function(row) return row.labels[at] end  -- its class label
+local f  = b.Forest(tb, tb.rows, y)          -- b.the.trees (30) of them
+print(eg.aucs(f:votes(tb.rows, y)))          -- 0..100
 ```
 
-Regression: pass the Num summary and read `predict` --
-`f = b.Forest(tb, tb.rows, y, b.Col); f.predict(row)`.
-Optimization: `tb.disty(row)` is a row's distance to heaven over
-the `+`/`-` goals; regress on that, sort by the prediction.
+Regression: pass `b.Col` as the summary maker and read `predict`:
+`f = b.Forest(tb, rows, y, b.Col); f:predict(row)`.
+Optimization: `tb:disty(row)` is a row's distance to heaven over the
+`+`/`-` goals; regress on that, sort by the prediction. Or spend a
+label budget: `b.acquire(tb, y, b.the.warm, b.the.budget, true)`.
 
-Note every cell is labeled at load: `row.labels[col.at]` holds a
-small int `0..n-1` (`?` becomes `-1`), and each column's legend maps
-back (`tb.cols.klass.labels[i]` = label i's name). That is why one
-seed gives one answer anywhere.
+Every cell is labeled at load: `row.labels[col.at]` holds a small
+int (`?` becomes `-1`), and each column's legend maps back. That is
+why one seed gives one answer anywhere.
 
-Knobs sit in `b.the` (defaults in parentheses): `trees` (30),
-`bins` (16), `cap` (200 rows per class), `leaf` (2), `maxd` (30),
-`rf` (True: sqrt(|x|) columns per cut for classification, |x|/3 for
-regression), `seed`, and for the rig's stats `prudence` (0.01: mean
-gaps smaller than this are never called different).
+Knobs sit in `b.the`; `luajit balsa_eg.lua -h` lists them with their
+defaults, and any of them can be set on the command line
+(`-b 8` for 8 bins).
 
 ## Output format
 
-The experiment rigs (in balsa-dev, not this repo) print one line per
-cross-validation fold:
+`luajit balsa_eg.lua -d file.csv --run` prints one line per fold and
+learner, the format every learner in the paper's harness writes:
 
-    data|scores|secs|test row ids
+    learner task set rep fold metric value secs
 
-one score and seconds per learner, and the 0-based csv row numbers of
-that fold's test set -- so any other tool can replay the exact same
-folds. That replay is how LightGBM and TabICL were scored against
-tree on identical splits.
+`--makecache` prints the folds themselves (0-based csv row ids of
+each test set, with a header naming the seed), so any other tool can
+score itself on the exact same splits; `-c file` reads them back.
 
 ## Hack
 
-Edit `tree.py`; there is no build step. Everything else --
-experiment rigs, the Lisp twin, the retired Lua/Yue line (it lives
-in the attic), LightGBM/TabICL hooks, all scores, charts, and the
-Makefile that regenerates this repo's `docs/` -- is in
-[balsa-dev](https://github.com/timm/balsa-dev); there, `make
-package` refreshes this repo.
+Edit `balsa.lua`; there is no build step. `make test` must stay at
+`0 fail(s)`. Style: [CONTRIBUTE.md](CONTRIBUTE.md). The paper's
+rigs, the Python twin, LightGBM/TabICL hooks, scores and charts live
+in [balsa-dev](https://github.com/timm/balsa-dev); there, `make
+package` refreshes this repo's Lua and docs.
 
-(c) 2026 Tim Menzies <timm@ieee.org>, MIT license.
+(c) 2026 Tim Menzies, MIT license.
