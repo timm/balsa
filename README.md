@@ -28,6 +28,10 @@ make install     # luajit + lua if missing (brew or apt), then the tests
 make demo        # 1 tree and 30 trees, 5x2 cross-val on data/diabetes.csv
 ```
 
+Or as a rock, from a clone (it is not on luarocks.org yet):
+`luarocks make --local rockspecs/balsa-scm-1.rockspec`, then
+`require "balsa"` from anywhere (after `eval "$(luarocks path)"`).
+
 `make demo` prints the mean AUC per learner, for example:
 
     balsa1   auc  67.46  0.002s/fold  (10 folds)
