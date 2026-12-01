@@ -11,7 +11,7 @@ Moot ?= $(HOME)/gits/moot
 MootAt := 49fcd78d00926eaa694a090379cd40c9642bf1bf
 Demo ?= data/diabetes.csv
 
-.PHONY: help push install test demo data
+.PHONY: help push install test demo data rock publish
 
 help: ## show this help
 	grep -E '^[a-z.]+:.*##' Makefile | sed 's/:.*## /\t/'
@@ -46,3 +46,18 @@ data: ## hundreds more csvs: moot, at a pinned commit, into Moot=
 	  git remote add origin https://github.com/timm/moot && \
 	  git fetch -q --depth 1 origin $(MootAt) && \
 	  git checkout -q FETCH_HEAD && echo "moot $(MootAt) in $(Moot)"
+
+Ver ?= 0.1
+
+rock: ## lint the rockspecs, install balsa as a rock (--local), require it
+	for f in rockspecs/*.rockspec; do luarocks lint $$f || exit 1; done
+	luarocks make --local rockspecs/balsa-scm-1.rockspec >/dev/null
+	cd /tmp && eval "$$(luarocks path)" && \
+	  $(LUA) -e 'require "balsa"; require "balsa_eg"; print("rock ok")'
+
+publish: rock ## tag v$(Ver), push the tag, upload (needs LUAROCKS_KEY)
+	[ -n "$$LUAROCKS_KEY" ] || { echo "set LUAROCKS_KEY (luarocks.org > settings > API keys)"; exit 1; }
+	[ -f rockspecs/balsa-$(Ver)-1.rockspec ] || { echo "no rockspecs/balsa-$(Ver)-1.rockspec"; exit 1; }
+	git diff --quiet || { echo "commit first"; exit 1; }
+	git tag v$(Ver) && git push origin v$(Ver)
+	luarocks upload rockspecs/balsa-$(Ver)-1.rockspec --api-key=$$LUAROCKS_KEY
