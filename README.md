@@ -80,7 +80,7 @@ gaps smaller than this are never called different).
 
 ## Output format
 
-The experiment rigs (in tree-dev, not this repo) print one line per
+The experiment rigs (in balsa-dev, not this repo) print one line per
 cross-validation fold:
 
     data|scores|secs|test row ids
@@ -96,7 +96,7 @@ Edit `tree.py`; there is no build step. Everything else --
 experiment rigs, the Lisp twin, the retired Lua/Yue line (it lives
 in the attic), LightGBM/TabICL hooks, all scores, charts, and the
 Makefile that regenerates this repo's `docs/` -- is in
-[tree-dev](https://github.com/timm/tree-dev); there, `make
+[balsa-dev](https://github.com/timm/balsa-dev); there, `make
 package` refreshes this repo.
 
 (c) 2026 Tim Menzies <timm@ieee.org>, MIT license.

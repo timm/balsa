@@ -1,6 +1,6 @@
 # For people who cloned this repo. demo.py and test.py also run
 # without make:  pypy3 demo.py ; pypy3 test.py
-# The learner is generated next door in tree-dev (see Hack in
+# The learner is generated next door in balsa-dev (see Hack in
 # README.md); nothing here is touched by its `make package`.
 SHELL := bash
 .SILENT:
