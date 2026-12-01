@@ -1,0 +1,24 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: lua + luajit
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q luajit lua5.4
+          else
+            brew install lua luajit
+          fi
+      - name: tests, both runtimes
+        run: |
+          make test LUA=luajit
+          make test LUA=$(command -v lua || command -v lua5.4)
+      - name: demo
+        run: make demo LUA=luajit
